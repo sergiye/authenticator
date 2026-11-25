@@ -14,6 +14,9 @@
     <Prefer32Bit>false</Prefer32Bit>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
     <Deterministic>false</Deterministic>
     <EmbeddedResourceUseDependentUponConvention>true</EmbeddedResourceUseDependentUponConvention>
   </PropertyGroup>
@@ -122,8 +125,5 @@
   </Target>
   <Target Name="Obfuscate" AfterTargets="PostBuildEvent" Condition=" '$(Configuration)' == 'Release' ">
     <Exec Command="&quot;$(Obfuscar)&quot; obfuscar.xml" WorkingDirectory="$(TargetDir)" />
-  </Target>
-  <Target Name="PostBuild" AfterTargets="Obfuscate" Condition=" '$(Configuration)' == 'Release' ">
-    <Exec Command="for %%f in (&quot;$(OutDir)*&quot;) do if /I not &quot;%%~xf&quot;==&quot;.exe&quot; del /Q &quot;%%f&quot;" />
   </Target>
 </Project>
