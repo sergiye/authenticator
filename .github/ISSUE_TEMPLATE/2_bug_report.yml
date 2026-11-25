@@ -6,70 +6,76 @@ body:
     attributes:
       value: |
         > [!IMPORTANT]
-        > Before you start, check if there are already open or resolved similar issues.
-  
+        > Before you start, check existing open or resolved issues and make sure you use the [latest version](https://github.com/sergiye/authenticator/releases/latest).
+
+        > [!WARNING]
+        > Never post real secret keys, otpauth:// URIs, one-time codes, passwords or QR codes of your accounts. Replace them with fake values and blur screenshots.
+
   - type: input
     id: version
     attributes:
       label: Version
-      description: Which App version do you use?
-      placeholder: e.g. 1.0.0
+      description: Which app version do you use? You can find it in Help → About (F1).
+      placeholder: e.g. 1.0.9765
     validations:
       required: true
   - type: input
     id: os
     attributes:
       label: OS
-      description: Which operating system do you use?
-      placeholder: e.g. Windows 11 21H2 build 22000
+      description: Which Windows version do you use?
+      placeholder: e.g. Windows 11 23H2 build 22631
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Where does the problem occur?
+      options:
+        - Code generation (wrong or not matching code)
+        - Adding authenticators (QR code, otpauth URI, manual)
+        - Import / Export
+        - Data protection (passwords, encryption, loading data)
+        - UI, themes, system tray
+        - Options, hotkeys, auto-refresh
+        - Portable mode, updates
+        - TwoFactorAuth / TwoFactorAuth.Core library
+        - Other
     validations:
       required: true
   - type: textarea
     id: troubleshoot
     attributes:
       label: What is wrong?
-      description: Provide detailed description of what is wrong or does not work as expected.
-      placeholder: Provide detailed description of what is wrong or does not work as expected.
-    validations:
-      required: true
-  - type: textarea
-    id: description
-    attributes:
-      label: What did you try already?
-      description: Provide detailed description of how did you troubleshoot the issue and what have you tried already.
-      placeholder: Provide detailed description of how did you troubleshoot the issue and what have you tried already.
+      description: Describe what does not work as expected. Include the authenticator type (TOTP, HOTP, Microsoft, Okta), digits, period and algorithm if relevant.
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
       label: How to reproduce the bug?
-      description: Describe how to reproduce the behavior. Be as specific as possible and provide as many details as possible.
+      description: Describe the steps to reproduce the behavior.
       placeholder: |
-        1. Go to '...'
-        2. Click on '....'
-        3. Scroll down to '....'
-        4. See error
+        1. Open '...'
+        2. Click on '...'
+        3. See error
     validations:
       required: true
   - type: textarea
     id: expected-behaviour
     attributes:
       label: What is the behavior that you expected?
-      description: Describe what did you expect would happen.
-      placeholder: Describe what did you expect would happen.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Logs
-      placeholder: Please drag and drop log files here.
-      description: Please drag and drop log files here.
-    validations:
-      required: true
+      label: Error details or logs
+      description: Paste the error message or the stack trace, if any. Remove any personal data first.
+      render: text
   - type: textarea
     id: additional
     attributes:
       label: Additional information
-      description: If applicable, add screenshots or other relevant information to help explain your problem.
+      description: Screenshots (without secrets) or other relevant information.
