@@ -70,7 +70,6 @@ namespace Authenticator {
     private ListItem draggedItem;
     private Rectangle draggedBitmapRect;
     private int draggedBitmapOffsetY;
-    private int? lastDragTopIndex;
     private DateTime lastDragScroll;
 
     public AuthenticatorListBox() {
@@ -297,7 +296,15 @@ namespace Authenticator {
           RefreshItem(draggedItem);
 
           // moved enough so start drag
-          DoDragDrop(draggedItem, DragDropEffects.Move);
+          var dragged = draggedItem;
+          var startIndex = dragged.Index;
+          var result = DragDropEffects.None;
+          try {
+            result = DoDragDrop(dragged, DragDropEffects.Move);
+          }
+          finally {
+            EndDrag(dragged, startIndex, result != DragDropEffects.None);
+          }
         }
       }
       else if (e.Button == MouseButtons.None) {
@@ -315,24 +322,15 @@ namespace Authenticator {
       }
       else if (draggedBitmap != null) {
         e.Effect = DragDropEffects.Move;
-        using (var g = CreateGraphics()) {
-          var mouseClientPoint = PointToClient(mousePoint);
-          var x = 0;
-          var y = Math.Max(mouseClientPoint.Y - draggedBitmapOffsetY, 0);
-          var rect = new Rectangle(x, y, draggedBitmap.Width, draggedBitmap.Height);
-          g.DrawImageUnscaled(draggedBitmap, rect);
+        var mouseClientPoint = PointToClient(mousePoint);
+        MoveDraggedItemTo(mouseClientPoint);
 
-          if (draggedBitmapRect != Rectangle.Empty) {
-            // invalidate the extent between the old rect and this one
-            using (var region = new Region(rect)) {
-              region.Union(draggedBitmapRect);
-              region.Exclude(rect);
-              Invalidate(region);
-            }
-          }
-
-          draggedBitmapRect = rect;
-        }
+        // the dragged image is drawn in OnPaint, so only the old and the new areas are invalidated
+        var y = Math.Max(mouseClientPoint.Y - draggedBitmapOffsetY, 0);
+        var rect = new Rectangle(0, y, draggedBitmap.Width, draggedBitmap.Height);
+        Invalidate(draggedBitmapRect == Rectangle.Empty ? rect : Rectangle.Union(rect, draggedBitmapRect), false);
+        draggedBitmapRect = rect;
+        Update();
       }
     }
 
@@ -342,21 +340,8 @@ namespace Authenticator {
 
       // if ESC is pressed, always stop
       if (e.EscapePressed || ((e.KeyState & 1) == 0 && !screen.Contains(mousePoint))) {
+        // state is restored in EndDrag after DoDragDrop returns
         e.Action = DragAction.Cancel;
-
-        if (draggedItem != null) {
-          draggedItem.Dragging = false;
-          RefreshItem(draggedItem);
-          draggedItem = null;
-        }
-
-        if (draggedBitmap != null) {
-          draggedBitmap.Dispose();
-          draggedBitmap = null;
-          Invalidate(draggedBitmapRect);
-        }
-
-        mouseDownLocation = Point.Empty;
       }
       else {
         var now = DateTime.Now;
@@ -380,57 +365,70 @@ namespace Authenticator {
           }
         }
 
-        lastDragTopIndex = TopIndex;
-
         base.OnQueryContinueDrag(e);
       }
     }
 
-    protected override void OnDragDrop(DragEventArgs e) {
-      if (e.Data.GetData(typeof(ListItem)) is ListItem item) {
-        // stop painting as we reorder to reduce flicker
-        WinApiHelper.SendMessage(Handle, WinApiHelper.WM_SETREDRAW, 0, IntPtr.Zero);
-        try {
-          // get the new index
-          var point = PointToClient(new Point(e.X, e.Y));
-          var index = IndexFromPoint(point);
-          if (index < 0) {
-            index = Items.Count - 1;
-          }
+    // moves the dragged item to the row under the mouse right away, so other rows shift during the drag
+    private void MoveDraggedItemTo(Point clientPoint) {
+      var item = draggedItem;
+      if (item == null) return;
 
-          // move the item
-          Items.Remove(item);
-          Items.Insert(index, item);
-
-          // set the correct indexes of our items
-          for (var i = 0; i < Items.Count; i++) {
-            ((ListItem) Items[i]).Index = i;
-          }
-
-          // fire the reordered event
-          Reordered?.Invoke(this, EventArgs.Empty);
-
-          // clear state
-          item.Dragging = false;
-          draggedItem = null;
-          if (draggedBitmap != null) {
-            draggedBitmap.Dispose();
-            draggedBitmap = null;
-          }
-
-          if (lastDragTopIndex != null) {
-            TopIndex = lastDragTopIndex.Value;
-          }
-        }
-        finally {
-          // resume painting
-          WinApiHelper.SendMessage(Handle, WinApiHelper.WM_SETREDRAW, 1, IntPtr.Zero);
-        }
-
-        Refresh();
+      var index = IndexFromPoint(clientPoint);
+      if (index < 0) {
+        index = clientPoint.Y < 0 ? 0 : Items.Count - 1;
       }
-      else {
-        base.OnDragDrop(e);
+
+      if (index == item.Index) return;
+      MoveItem(item, index);
+    }
+
+    private void MoveItem(ListItem item, int index) {
+      var topIndex = TopIndex;
+      var oldIndex = item.Index;
+      // stop painting as we reorder to reduce flicker
+      WinApiHelper.SendMessage(Handle, WinApiHelper.WM_SETREDRAW, 0, IntPtr.Zero);
+      try {
+        Items.Remove(item);
+        Items.Insert(index, item);
+
+        // set the correct indexes of our items
+        for (var i = 0; i < Items.Count; i++) {
+          ((ListItem) Items[i]).Index = i;
+        }
+
+        TopIndex = topIndex;
+      }
+      finally {
+        // resume painting
+        WinApiHelper.SendMessage(Handle, WinApiHelper.WM_SETREDRAW, 1, IntPtr.Zero);
+      }
+
+      // only the rows between the old and the new position changed
+      var top = (Math.Min(oldIndex, index) - TopIndex) * ItemHeight;
+      var bottom = (Math.Max(oldIndex, index) + 1 - TopIndex) * ItemHeight;
+      Invalidate(new Rectangle(0, top, Width, bottom - top), false);
+    }
+
+    private void EndDrag(ListItem item, int startIndex, bool dropped) {
+      // dragging was cancelled, return the item to its original place
+      if (!dropped && item.Index != startIndex) {
+        MoveItem(item, startIndex);
+      }
+
+      item.Dragging = false;
+      draggedItem = null;
+      mouseDownLocation = Point.Empty;
+      if (draggedBitmap != null) {
+        draggedBitmap.Dispose();
+        draggedBitmap = null;
+      }
+
+      draggedBitmapRect = Rectangle.Empty;
+      Invalidate();
+
+      if (dropped && item.Index != startIndex) {
+        Reordered?.Invoke(this, EventArgs.Empty);
       }
     }
 
@@ -1419,6 +1417,11 @@ namespace Authenticator {
 
       base.OnPaint(e);
       region.Dispose();
+
+      // the dragged item image is drawn last, over the rows
+      if (draggedBitmap != null && draggedBitmapRect != Rectangle.Empty && e.ClipRectangle.IntersectsWith(draggedBitmapRect)) {
+        e.Graphics.DrawImageUnscaled(draggedBitmap, draggedBitmapRect.Location);
+      }
     }
 
     protected override void Dispose(bool disposing) {
